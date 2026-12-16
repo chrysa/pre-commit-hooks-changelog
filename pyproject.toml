@@ -46,8 +46,11 @@ documentation = [
     "sphinx-rtd-theme>=3.0; python_version >= '3.11'",
 ]
 mypy = ["mypy>=1.0"]
-pre_commit = ["PyYAML>=6.0", "pre-commit>=3.7"]
-pypi = ["twine>=5.0", "build>=1.0"]
+# Dev/publication tooling only runs on Python >=3.11 (CI uses 3.13/3.14). The marker
+# keeps the vulnerable releases resolved for Python 3.9/3.10 out of uv.lock
+# (cryptography, urllib3, filelock: see [tool.uv] constraint-dependencies).
+pre_commit = ["PyYAML>=6.0", "pre-commit>=3.7; python_version >= '3.11'"]
+pypi = ["twine>=5.0; python_version >= '3.11'", "build>=1.0; python_version >= '3.11'"]
 ruff = ["ruff>=0.9"]
 tests = ["pytest>=7.0", "pytest-cov>=4.0", "pytest-mock>=3.0"]
 
@@ -194,3 +197,15 @@ skip-magic-trailing-comma = false
 "**/tests/**" = ["PLR2004"]
 "**/test_*.py" = ["PLR2004"]
 "**/conftest.py" = ["PLR2004"]
+
+[tool.uv]
+# Security floors for transitive dev/publication dependencies (osv-scanner, 2026-12-16).
+# None of them is a runtime dependency of the hook (runtime = ruamel.yaml only):
+# cryptography <- secretstorage <- keyring <- twine (extra "pypi"),
+# urllib3 <- requests/twine (extra "pypi"),
+# filelock <- virtualenv <- pre-commit (extra "pre_commit").
+constraint-dependencies = [
+    "cryptography>=48.0.1",
+    "urllib3>=2.7.0",
+    "filelock>=4.2.1",
+]
