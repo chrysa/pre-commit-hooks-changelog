@@ -12,9 +12,9 @@ removed, etc.); the tool aggregates them into a `CHANGELOG.md`.
 
 - **Language:** Python (`python_requires >= 3.9`; classifiers list 3.9–3.14).
 - **Runtime dependency:** `ruamel.yaml` (YAML parsing, `typ="safe"`).
-- **Packaging:** setuptools. `setup.py` is a shim (`setup()`); metadata,
-  entry points and tooling config live in `setup.cfg`. `pyproject.toml`
-  holds only Ruff config.
+- **Packaging:** setuptools backend, PEP 621 metadata, entry point and
+  tooling config (pytest, coverage, mypy, Ruff) in `pyproject.toml`;
+  dependencies locked by uv in the committed `uv.lock`.
 - **Tooling:** Ruff (lint + format, line length 120), mypy, pytest +
   pytest-cov + pytest-mock, Sphinx (docs), twine/build (release).
 - **Containers:** multi-stage `Dockerfile` (base → application → pytest /
@@ -22,7 +22,7 @@ removed, etc.); the tool aggregates them into a `CHANGELOG.md`.
 
 > Note: `pyproject.toml` declares the isort first-party package as
 > `pre_commit_hooks_changelog`, but the actual importable package is
-> `pre_commit_hook` (per `setup.cfg` entry point and the source tree).
+> `pre_commit_hook` (per `pyproject.toml` entry point and the source tree).
 
 ## Layout
 
