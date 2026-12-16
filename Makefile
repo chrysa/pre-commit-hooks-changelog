@@ -14,13 +14,13 @@ PYTEST_OPTS_FF    := --new-first --capture=sys --failed-first --showlocals
 PYTEST_OPTS_DEBUG := --failed-first --pdb
 PYTEST_OPTS_SLOW  := --durations=10
 PYTEST_OPTS_BENCH := --benchmark-enable
-PYTEST_OPTS_COV   := --cov=pre_commit_hook --cov-branch --cov-config=./setup.cfg
+PYTEST_OPTS_COV   := --cov=pre_commit_hook --cov-branch --cov-config=./pyproject.toml
 PYTEST_OPTS_COV_HTML := $(PYTEST_OPTS_COV) --cov-report html:reports/coverage_html_report
 PYTEST_OPTS_REPORTS  := $(PYTEST_OPTS_COV) --cov-report xml:./reports/coverage.xml --junitxml=./reports/tests.xml --cov-report html:reports/coverage_html_report
 
 RUFF_CMD        := ruff check ./pre_commit_hook
 RUFF_FMT_CMD    := ruff format --check ./pre_commit_hook
-MYPY_CMD        := mypy --config-file=./setup.cfg pre_commit_hook/
+MYPY_CMD        := mypy --config-file=./pyproject.toml pre_commit_hook/
 
 SPHINX_CMD := sphinx-apidoc --follow-links --separate --module-first \
 	--ext-autodoc --ext-doctest --ext-intersphinx --ext-todo --ext-coverage \
@@ -34,7 +34,7 @@ SPHINX_CMD := sphinx-apidoc --follow-links --separate --module-first \
 .PHONY: benchmark build clean compile coverage coverage-html-report \
 	deploy deploy-test documentation down ruff ruff-format generate-changelog \
 	help install mypy pre-commit pypi pypi-test quality \
-	dev lint format typecheck test test-cov docker-test \
+	dev lock-check lint format typecheck test test-cov docker-test \
 	tests-debug tests-fail-fast tests-func-cov tests-reports tests-10-slower
 
 # ─── Help ─────────────────────────────────────────────────────────────────────
@@ -61,10 +61,13 @@ build: clean ## Build Docker images (no cache)
 	@docker compose build --no-cache
 
 compile: build ## Compile Python package (bdist)
-	@docker compose run --rm pytest bash -c "python -m build"
+	@docker compose run --rm pytest bash -c "uv build"
 
 install: ## Install development dependencies
-	@pip install -e ".[tests,ruff,mypy,pre_commit]"
+	@uv sync --locked --extra tests --extra ruff --extra mypy --extra pre_commit
+
+lock-check: ## Check uv.lock is up to date with pyproject.toml
+	@uv lock --check
 
 dev: install ## Alias for install (dev environment setup)
 
@@ -76,7 +79,7 @@ down: ## Stop and remove Docker containers
 docker-test: ## CI entry point — run the suite in Dockerfile.test, write coverage.xml at repo root
 	@docker build -f Dockerfile.test -t pre-commit-hooks-changelog-test:ci .
 	@docker run --rm -v "$(CURDIR)":/out pre-commit-hooks-changelog-test:ci \
-		sh -c "pytest tests/ --cov=pre_commit_hook --cov-branch --cov-config=setup.cfg \
+		sh -c "uv run --locked --no-sync pytest tests/ --cov=pre_commit_hook --cov-branch --cov-config=pyproject.toml \
 		--cov-report=xml:/out/coverage.xml --cov-report=term-missing"
 
 test: ## Run unit tests
@@ -145,16 +148,15 @@ generate-changelog: ## Generate changelog from changelog/ folder
 # ─── Pre-commit ───────────────────────────────────────────────────────────────
 
 pre-commit: ## Install and run pre-commit on all files
-	@pip install --quiet pre-commit
-	@pre-commit install
-	@pre-commit run --all-files --verbose
+	@uv run --locked --extra pre_commit pre-commit install
+	@uv run --locked --extra pre_commit pre-commit run --all-files --verbose
 
 # ─── PyPI publish ─────────────────────────────────────────────────────────
 
 pypi: compile ## Publish to PyPI
-	@python3 -m twine upload dist/*
+	@uv run --frozen --extra pypi twine upload dist/*
 
 pypi-test: compile ## Publish to TestPyPI
-	@python3 -m twine upload --repository-url https://test.pypi.org/legacy/ dist/*
+	@uv run --frozen --extra pypi twine upload --repository-url https://test.pypi.org/legacy/ dist/*
 
 deploy: clean pypi pypi-test ## Build, publish to PyPI and TestPyPI

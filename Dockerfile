@@ -1,21 +1,20 @@
-FROM python:3.14-slim AS base
+# uv native: dependencies come from the committed uv.lock (UV-STANDARD).
+FROM ghcr.io/astral-sh/uv:0.13.15-python3.14-trixie-slim AS base
+ENV UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
 COPY . /src
 WORKDIR /src
-RUN pip install --quiet --upgrade pip
 
-<<<<<<< HEAD
 FROM base AS application
-RUN pip install --quiet --editable .
-=======
-RUN set -x \
- && pip install -e .[pre_commit,push,tests]
->>>>>>> master
+RUN uv sync --locked --extra pre_commit
 
 FROM application AS pytest
-RUN pip install --quiet .[tests]
+RUN uv sync --locked --extra pre_commit --extra tests
 
 FROM application AS documentation
-RUN pip install --quiet .[documentation]
+RUN uv sync --locked --extra pre_commit --extra documentation
 
 FROM application AS quality
-RUN pip install --quiet .[flake8,mypy,pylint]
+RUN uv sync --locked --extra pre_commit --extra ruff --extra mypy
