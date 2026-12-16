@@ -159,8 +159,10 @@ jobs:
                     python-version: "3.13"
 
             -   name: Set version in pyproject.toml
+                env:
+                    SEMVER: ${{ needs.versioning.outputs.semver }}
                 run: |
-                    sed -i "s/^version = .*/version = \"${{ needs.versioning.outputs.semver }}\"/" pyproject.toml
+                    sed -i "s/^version = .*/version = \"$SEMVER\"/" pyproject.toml
                 shell: bash
 
             -   name: Build package
@@ -190,8 +192,10 @@ jobs:
                     python-version: "3.13"
 
             -   name: Set version in pyproject.toml
+                env:
+                    SEMVER: ${{ needs.versioning.outputs.semver }}
                 run: |
-                    sed -i "s/^version = .*/version = \"${{ needs.versioning.outputs.semver }}\"/" pyproject.toml
+                    sed -i "s/^version = .*/version = \"$SEMVER\"/" pyproject.toml
                 shell: bash
 
             -   name: Build package
