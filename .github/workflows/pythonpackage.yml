@@ -61,16 +61,18 @@ jobs:
         steps:
             -   uses: actions/checkout@v7
 
-            -   uses: chrysa/github-actions/tool-setup@v1.10.0
+            -   uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
                 with:
+                    version: "0.13.15"
                     python-version: ${{ matrix.python-version }}
-                    extras: tests
 
-            -   uses: chrysa/github-actions/run-tests@v1.10.0
-                with:
-                    python-version: ${{ matrix.python-version }}
-                    latest-python: "3.14"
-                    cov-module: pre_commit_hook
+            -   name: Install (locked)
+                run: uv sync --locked --extra tests
+                shell: bash
+
+            -   name: Run tests
+                run: uv run --locked pytest tests/ --cov=pre_commit_hook --cov-branch --cov-config=pyproject.toml --cov-report=xml:coverage.xml --cov-report=term-missing
+                shell: bash
 
     # ── Lint ───────────────────────────────────────────────────────────────────
     lint:
@@ -81,24 +83,26 @@ jobs:
         steps:
             -   uses: actions/checkout@v7
 
-            -   uses: chrysa/github-actions/tool-setup@v1.10.0
+            -   uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
                 with:
+                    version: "0.13.15"
                     python-version: "3.13"
-                    extras: ruff,mypy
 
-            -   uses: chrysa/github-actions/ruff-check@v1.10.0
-                with:
-                    python-version: "3.13"
-                    latest-python: "3.13"
-                    config: pyproject.toml
-                    sources: pre_commit_hook
+            -   name: Check uv.lock
+                run: uv lock --check
+                shell: bash
 
-            -   uses: chrysa/github-actions/mypy-check@v1.10.0
-                with:
-                    python-version: "3.13"
-                    latest-python: "3.13"
-                    config-file: setup.cfg
-                    sources: pre_commit_hook/
+            -   name: Install (locked)
+                run: uv sync --locked --extra ruff --extra mypy
+                shell: bash
+
+            -   name: Ruff
+                run: uv run --locked ruff check pre_commit_hook && uv run --locked ruff format --check pre_commit_hook
+                shell: bash
+
+            -   name: Mypy
+                run: uv run --locked mypy --config-file=pyproject.toml pre_commit_hook/
+                shell: bash
 
     # ── Pre-commit ─────────────────────────────────────────────────────────────
     pre-commit:
@@ -149,22 +153,24 @@ jobs:
         steps:
             -   uses: actions/checkout@v7
 
-            -   uses: chrysa/github-actions/tool-setup@v1.10.0
+            -   uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
                 with:
+                    version: "0.13.15"
                     python-version: "3.13"
-                    extras: pypi
 
-            -   name: Set version in setup.cfg
+            -   name: Set version in pyproject.toml
+                env:
+                    SEMVER: ${{ needs.versioning.outputs.semver }}
                 run: |
-                    sed -i "s/^version = .*/version = ${{ needs.versioning.outputs.semver }}/" setup.cfg
+                    sed -i "s/^version = .*/version = \"$SEMVER\"/" pyproject.toml
                 shell: bash
 
             -   name: Build package
-                run: python -m build
+                run: uv build
                 shell: bash
 
             -   name: Publish to TestPyPI
-                run: twine upload --repository-url https://test.pypi.org/legacy/ dist/*
+                run: uv run --frozen --extra pypi twine upload --repository-url https://test.pypi.org/legacy/ dist/*
                 shell: bash
                 env:
                     TWINE_USERNAME: ${{ secrets.PYPI_TEST_USERNAME }}
@@ -180,22 +186,24 @@ jobs:
         steps:
             -   uses: actions/checkout@v7
 
-            -   uses: chrysa/github-actions/tool-setup@v1.10.0
+            -   uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
                 with:
+                    version: "0.13.15"
                     python-version: "3.13"
-                    extras: pypi
 
-            -   name: Set version in setup.cfg
+            -   name: Set version in pyproject.toml
+                env:
+                    SEMVER: ${{ needs.versioning.outputs.semver }}
                 run: |
-                    sed -i "s/^version = .*/version = ${{ needs.versioning.outputs.semver }}/" setup.cfg
+                    sed -i "s/^version = .*/version = \"$SEMVER\"/" pyproject.toml
                 shell: bash
 
             -   name: Build package
-                run: python -m build
+                run: uv build
                 shell: bash
 
             -   name: Publish to PyPI
-                run: twine upload dist/*
+                run: uv run --frozen --extra pypi twine upload dist/*
                 shell: bash
                 env:
                     TWINE_USERNAME: ${{ secrets.PYPI_USERNAME }}

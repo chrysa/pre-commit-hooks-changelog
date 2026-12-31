@@ -5,25 +5,30 @@
 # Self-contained on purpose: the repo's main Dockerfile is service-oriented
 # (compose) and does not surface coverage.xml to the host, so the canonical CI
 # test entry point lives here instead.
-FROM python:3.14-slim
+#
+# uv native: dependencies come from the committed uv.lock (UV-STANDARD).
+FROM ghcr.io/astral-sh/uv:0.13.15-python3.14-trixie-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir --quiet --upgrade pip
-
-# Only the package metadata first, to install dependencies and the tests extra
-# (pytest, pytest-cov, pytest-mock) without the sources, then the sources.
-COPY setup.cfg setup.py pyproject.toml README.md ./
+# Only the package metadata and lock first, to install dependencies and the tests
+# extra (pytest, pytest-cov, pytest-mock) without the sources, then the sources.
+COPY pyproject.toml uv.lock README.md ./
+RUN uv lock --check && uv sync --locked --extra tests --no-install-project
 COPY pre_commit_hook/ ./pre_commit_hook/
-RUN pip install --no-cache-dir --quiet ".[tests]"
+RUN uv sync --locked --extra tests
 
 COPY tests/ ./tests/
 
-# --cov-config points at setup.cfg ([coverage:*] with fail_under=85); the XML
-# report lands at /app/coverage.xml, copied out by the CI step.
-CMD ["pytest", "tests/", \
-     "--cov=pre_commit_hook", "--cov-branch", "--cov-config=setup.cfg", \
+# --cov-config points at pyproject.toml ([tool.coverage.*] with fail_under=85); the
+# XML report lands at /app/coverage.xml, copied out by the CI step.
+CMD ["uv", "run", "--locked", "--no-sync", "pytest", "tests/", \
+     "--cov=pre_commit_hook", "--cov-branch", "--cov-config=pyproject.toml", \
      "--cov-report=xml:coverage.xml", "--cov-report=term-missing"]
